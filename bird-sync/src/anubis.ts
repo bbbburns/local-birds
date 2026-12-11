@@ -81,6 +81,15 @@ export async function anubisFetch(url: string, jar: CookieJar = new CookieJar())
   const { challenge, rules } = extractJsonScript(html, "anubis_challenge") as AnubisChallenge;
   const basePrefix = (extractJsonScript(html, "anubis_base_prefix") as string) ?? "";
 
+  // The "css-load" extension embeds `<style>@import url(".../ext/css-load/<id>")`
+  // in the challenge page. A browser fetches it while rendering; the server
+  // rejects pass-challenge (403) unless that fetch happened first.
+  for (const [, cssPath] of html.matchAll(/@import url\("([^"]*\/ext\/css-load\/[^"]*)"\)/g)) {
+    const cssResp = await fetch(new URL(cssPath, url), { headers: cookieHeaders(jar) });
+    jar.absorb(cssResp.headers);
+    await cssResp.arrayBuffer();
+  }
+
   const startedAt = Date.now();
   const { nonce, hash } = solveProofOfWork(challenge.randomData, rules.difficulty);
   const elapsedTime = Date.now() - startedAt;
@@ -94,6 +103,9 @@ export async function anubisFetch(url: string, jar: CookieJar = new CookieJar())
 
   const passResp = await fetch(passUrl, { headers: cookieHeaders(jar), redirect: "manual" });
   jar.absorb(passResp.headers);
+  if (passResp.status >= 400) {
+    throw new Error(`Anubis pass-challenge rejected with ${passResp.status} for ${url}`);
+  }
 
   resp = await fetch(url, { headers: cookieHeaders(jar) });
   jar.absorb(resp.headers);
