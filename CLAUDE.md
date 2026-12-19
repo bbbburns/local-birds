@@ -287,7 +287,7 @@ Production lives at **https://birds.burns.sh** (custom domain bound to the Worke
 ```toml
 name = "vega-vireos"
 main = "src/index.ts"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-11-01"
 
 [triggers]
 crons = ["0 * * * *"]
